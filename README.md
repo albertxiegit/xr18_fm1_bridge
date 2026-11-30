@@ -128,6 +128,10 @@ OSC 逻辑不用动。
 
 - [x] OSC 编解码、XR18 客户端、参数模型、控制台、映射表
 - [x] `fm1_midi.cpp`：USB Host MIDI 收（`ESP32_Host_MIDI` 库），设备端 SysEx 也走这里
+- [x] 主机侧回归测试：33 项全部通过；6 个固件源文件用 API 桩做了完整语法/类型检查
+- [ ] **真机编译/烧录未做**：本机 PlatformIO 下载 `toolchain-riscv32-esp`（约 685 MB 压缩包、
+      2.5 GB 解压）时反复从 0% 重来，`dl.registry.platformio.org` 不允许手动断点续传。
+      在自己的电脑上跑一遍 `pio run` 即可确认 ESP32 端 API 匹配。
 - [ ] FM-1 固件侧实现上表的发送逻辑（`fm1_open` 里加 XR18 页面）
 - [ ] FM-1 端显示固件（`XR18_DISPLAY_SYSEX`，帧格式见 `main.cpp`）
 - [ ] 硬件：ESP32-S3 双 Type-C 开发板 + 3D 打印外壳
