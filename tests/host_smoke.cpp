@@ -111,6 +111,34 @@ int main() {
           std::strcmp(s.addr, "/headamp/01/phantom") == 0, "48V address");
     check(!xr_push_slot(16, 6, &s), "AUX has no 48V");
 
+    /* --- AUX output strips, paired 1+2 / 3+4 / 5+6 ----------------------- */
+    check(std::strcmp(xr_track_label(21), "AUX OUT 1") == 0, "AUX OUT 1 label");
+    check(std::strcmp(xr_track_label(26), "AUX OUT 6") == 0, "AUX OUT 6 label");
+    check(std::strcmp(xr_track_base(20), "/fxsend/4") == 0, "FX4 base unchanged");
+    check(std::strcmp(xr_track_base(21), "/bus/1") == 0, "AUX OUT 1 base is /bus/1");
+    check(std::strcmp(xr_track_base(26), "/bus/6") == 0, "AUX OUT 6 base is /bus/6");
+    check(xr_layer_slot(21, XR_LAYER_QUICK, 0, &s) &&
+          std::strcmp(s.addr, "/bus/1/mix/fader") == 0 &&
+          std::strcmp(s.addr2, "/bus/2/mix/fader") == 0, "AUX OUT 1+2 fader pair");
+    check(xr_layer_slot(22, XR_LAYER_QUICK, 0, &s) &&
+          std::strcmp(s.addr, "/bus/2/mix/fader") == 0 &&
+          std::strcmp(s.addr2, "/bus/1/mix/fader") == 0, "selecting AUX OUT 2 links back to 1");
+    check(xr_layer_slot(23, XR_LAYER_QUICK, 0, &s) &&
+          std::strcmp(s.addr, "/bus/3/mix/fader") == 0 &&
+          std::strcmp(s.addr2, "/bus/4/mix/fader") == 0, "AUX OUT 3+4 fader pair");
+    check(xr_layer_slot(25, XR_LAYER_QUICK, 0, &s) &&
+          std::strcmp(s.addr, "/bus/5/mix/fader") == 0 &&
+          std::strcmp(s.addr2, "/bus/6/mix/fader") == 0, "AUX OUT 5+6 fader pair");
+    check(xr_layer_slot(21, XR_LAYER_QUICK, 6, &s) &&
+          std::strcmp(s.addr, "/bus/1/mix/pan") == 0 &&
+          std::strcmp(s.addr2, "/bus/2/mix/pan") == 0, "AUX OUT pair pan");
+    check(!xr_layer_slot(21, XR_LAYER_QUICK, 1, &s), "AUX OUT has no input gain");
+    check(!xr_layer_slot(21, XR_LAYER_TRACK, 0, &s), "AUX OUT has no gate threshold");
+    check(xr_push_slot(21, 0, &s) &&
+          std::strcmp(s.addr, "/bus/1/mix/on") == 0 &&
+          std::strcmp(s.addr2, "/bus/2/mix/on") == 0, "AUX OUT pair mute");
+    check(!xr_push_slot(21, 6, &s), "AUX OUT has no 48V");
+
     /* --- FM-1 MIDI -> action mapping ------------------------------------- */
     Fm1Action a;
     Fm1Event ev = {};
@@ -126,6 +154,14 @@ int main() {
           "note 52 -> MUTE toggle");
     ev.value = 0;
     check(!fm1_map_event(ev, &a), "note-on velocity 0 ignored");
+
+    /* Master volume: absolute CC7 on channel 16 only; groove tracks use 0..9. */
+    ev = {};
+    ev.type = FM1_EV_CC; ev.number = 7; ev.channel = 15; ev.value = 96;
+    check(fm1_map_event(ev, &a) && a.type == FM1_ACT_MASTER && a.value == 96,
+          "CC7 ch16 -> master LR value 96");
+    ev.channel = 0;
+    check(!fm1_map_event(ev, &a), "CC7 on other channels ignored");
 
     std::printf("%d failure(s)\n", g_failures);
     return g_failures ? 1 : 0;

@@ -39,7 +39,8 @@ PC   ──USB────> ESP32-S3 "UART" 口 (CP2102)               ← 11520
 
 ## 参数映射（与 X-Touch 那套完全一致）
 
-轨道：`CH01..CH16`、`AUX`(`/rtn/aux`)、`FX SEND 1..4`(`/fxsend/1..4`)，共 21 个。
+轨道：`CH01..CH16`、`AUX`(`/rtn/aux`)、`FX SEND 1..4`(`/fxsend/1..4`)、
+`AUX OUT 1..6`(`/bus/1..6`，调音台 Main LR 下方的辅助输出轨道)，共 27 个。
 
 | 层 | 槽位 | 参数 | 地址 |
 |---|---|---|---|
@@ -62,11 +63,23 @@ solo 只能写 `/-stat/solosw/NN`，`/ch/NN/mix/solo` 无效。
 FM-1 只有 4 个旋钮，所以 7 个参数分两个子页（0 = 槽 1–4，1 = 槽 5–7），旋钮按下对应两个子页
 各自的 4 个开关（子页 0 = MUTE/SOLO/POLARITY/GATE，子页 1 = EQ/COMP/48V）。
 
+### AUX 输出两两联动
+
+选 `AUX OUT 1..6` 轨道时，相邻两条辅助输出成对联动：
+
+| 选中的轨道 | 旋钮 1（PAIR FADER） | 旋钮 7（PAIR PAN） | 按钮 1（PAIR MUTE） |
+|---|---|---|---|
+| AUX OUT 1 / 2 | `/bus/1/mix/fader` + `/bus/2/mix/fader` | `/bus/1/mix/pan` + `/bus/2/mix/pan` | `/bus/1/mix/on` + `/bus/2/mix/on` |
+| AUX OUT 3 / 4 | `/bus/3/mix/fader` + `/bus/4/mix/fader` | 同上成对 | 同上成对 |
+| AUX OUT 5 / 6 | `/bus/5/mix/fader` + `/bus/6/mix/fader` | 同上成对 | 同上成对 |
+
+AUX OUT 轨道没有输入增益、门限/压缩和 48V，这些槽位留空，不会往调音台发无效地址。
+
 ## 控制台命令（UART 115200）
 
 | 命令 | 作用 |
 |---|---|
-| `ch 5` / `ch aux` / `ch fx2` | 选轨道 |
+| `ch 5` / `ch aux` / `ch fx2` / `ch auxo3` | 选轨道（最后一项是 AUX OUT 3+4） |
 | `layer a` / `layer b` | 切层 |
 | `sub 0` / `sub 1` | 切旋钮子页 |
 | `m` | 打开原始 MIDI 监视（用来摸清 FM-1 到底发什么） |
@@ -120,6 +133,11 @@ FM-1 用自家固件（`D:/GIT/fm1_open`）时，USB-MIDI 发什么由我们自�
 | Note 59 | 重新查询当前轨道 |
 | Note 32–35（旋钮按下） | 当前子页的 4 个开关 |
 | CC 20–23（相对，64 居中） | K1–K4 旋钮 |
+| CC 7，ch16（绝对 0–127） | 主音量电位器 → XR18 `Main LR` 推子 |
+
+主音量那一行已在 `D:/GIT/fm1_open` 里实现：`groove_master_update()` 读到电位器变化后调用
+`groove_midi_master()`，发 `0xBF 07 <0..127>`（ch16 是 groove 固件未占用的通道），USB/BLE
+输出端口都走。固件已用 JieLi 2.5.3 工具链编译通过。
 
 如果暂时跑原厂固件，先开 `m` 监视模式把真实 CC/note 读出来，再改这张表即可——映射和
 OSC 逻辑不用动。
@@ -128,10 +146,11 @@ OSC 逻辑不用动。
 
 - [x] OSC 编解码、XR18 客户端、参数模型、控制台、映射表
 - [x] `fm1_midi.cpp`：USB Host MIDI 收（`ESP32_Host_MIDI` 库），设备端 SysEx 也走这里
-- [x] 主机侧回归测试：33 项全部通过；6 个固件源文件用 API 桩做了完整语法/类型检查
+- [x] 主机侧回归测试：49 项全部通过；6 个固件源文件用 API 桩做了完整语法/类型检查
 - [ ] **真机编译/烧录未做**：本机 PlatformIO 下载 `toolchain-riscv32-esp`（约 685 MB 压缩包、
       2.5 GB 解压）时反复从 0% 重来，`dl.registry.platformio.org` 不允许手动断点续传。
       在自己的电脑上跑一遍 `pio run` 即可确认 ESP32 端 API 匹配。
-- [ ] FM-1 固件侧实现上表的发送逻辑（`fm1_open` 里加 XR18 页面）
+- [x] FM-1 固件侧主音量 CC7 已实现并编译通过（`fm1_open`）
+- [ ] FM-1 固件侧其余按键/编码器按上表发送（`fm1_open` 里加 XR18 页面）
 - [ ] FM-1 端显示固件（`XR18_DISPLAY_SYSEX`，帧格式见 `main.cpp`）
 - [ ] 硬件：ESP32-S3 双 Type-C 开发板 + 3D 打印外壳

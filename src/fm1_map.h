@@ -26,6 +26,7 @@ enum Fm1ActionType : uint8_t {
     FM1_ACT_PUSH,          /* index = knob 0..N (knob press) */
     FM1_ACT_TOGGLE,        /* index = 0..6 -> MUTE..48V */
     FM1_ACT_RESYNC,
+    FM1_ACT_MASTER,        /* value = absolute 0..127 -> Main LR fader */
 };
 
 struct Fm1Action {
@@ -40,6 +41,7 @@ struct Fm1Binding {
     uint8_t action;
     int8_t  index;
     bool    relative;   /* CC only: 64-centred endless encoder */
+    uint8_t channel;    /* 0..15 (0-based), 0xFF = any channel */
 };
 
 bool fm1_map_event(const Fm1Event& ev, Fm1Action* out);

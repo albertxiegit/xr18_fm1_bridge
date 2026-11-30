@@ -22,7 +22,7 @@ uint32_t g_next_wifi_retry = 0;
 void print_help() {
     Serial.println();
     Serial.println(F("[xr18-fm1] console commands"));
-    Serial.println(F("  ch <1-16|aux|fx1-4>  select track"));
+    Serial.println(F("  ch <1-16|aux|fx1-4|auxo1-6>  select track"));
     Serial.println(F("  layer a|b            quick / track-control layer"));
     Serial.println(F("  sub 0|1              knob sub-page"));
     Serial.println(F("  m                    toggle raw MIDI monitor"));
@@ -112,7 +112,9 @@ void toggle_switch(int index) {
     bool known = xair_cached(s.addr, &v);
     int next = (!known || v < 0.5f) ? 1 : 0;
     xair_set_int(s.addr, next);
-    Serial.printf("[xr18-fm1] %-9s %-28s -> %d\n", s.label, s.addr, next);
+    if (s.addr2[0]) xair_set_int(s.addr2, next);
+    Serial.printf("[xr18-fm1] %-9s %-28s -> %d%s\n", s.label, s.addr, next,
+                  s.addr2[0] ? " (pair)" : "");
 }
 
 /* ------------------------------------------------------------- FM-1 display */
@@ -208,6 +210,15 @@ void on_fm1_event(const Fm1Event& ev) {
         case FM1_ACT_RESYNC:
             sync_track();
             break;
+        case FM1_ACT_MASTER: {
+            /* Absolute potentiometer: CC 0..127 maps linearly to 0.0..1.0. */
+            float v = act.value / 127.0f;
+            if (v < 0.0f) v = 0.0f;
+            if (v > 1.0f) v = 1.0f;
+            xair_set_float("/lr/mix/fader", v);
+            Serial.printf("[xr18-fm1] MASTER LR %-20s %.3f\n", "/lr/mix/fader", (double)v);
+            break;
+        }
         default:
             break;
     }
@@ -265,8 +276,14 @@ void serial_cli() {
             Serial.println(F("[xr18-fm1] re-queried current track"));
         } else if (!strcmp(cmd, "ch")) {
             char* arg = strtok(nullptr, " \t");
-            if (!arg) { Serial.println(F("usage: ch <1-16|aux|fx1-4>")); continue; }
+            if (!arg) { Serial.println(F("usage: ch <1-16|aux|fx1-4|auxo1-6>")); continue; }
             if (!strcmp(arg, "aux")) { select_track(XR_TRACK_AUX); continue; }
+            if (!strncmp(arg, "auxo", 4) || !strncmp(arg, "ao", 2)) {
+                int n = atoi(arg + ((arg[0] == 'a' && arg[1] == 'u') ? 4 : 2));
+                if (n >= 1 && n <= 6) select_track(XR_TRACK_AUXOUT1 + n - 1);
+                else Serial.println(F("usage: ch auxo1..6"));
+                continue;
+            }
             if (!strncmp(arg, "fx", 2)) {
                 int n = atoi(arg + 2);
                 if (n >= 1 && n <= 4) select_track(XR_TRACK_FX1 + n - 1);

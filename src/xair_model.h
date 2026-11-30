@@ -4,7 +4,8 @@
    Deliberately identical to the proven X-Touch mapping used by xair-remote-full so
    both control surfaces drive the mixer the same way:
 
-     tracks   CH01..CH16, AUX (/rtn/aux), FX SEND 1..4 (/fxsend/1..4)      -> 21
+     tracks   CH01..CH16, AUX (/rtn/aux), FX SEND 1..4 (/fxsend/1..4),
+              AUX OUT 1..6 (/bus/1..6, two adjacent buses linked)          -> 27
      layer A  QUICK : FADER GAIN EQ-HI EQ-MID MID-FREQ EQ-LOW PAN
      layer B  TRACK : GATE-THR COMP-THR FX-SEND1..4 AUX-SEND1+2
      pushes         : MUTE SOLO POLARITY GATE EQ COMP 48V
@@ -14,14 +15,17 @@
      * AUX/BUS send 1..6 are mix buses 1..6 -> /mix/01/level
      * solo is /-stat/solosw/NN; /ch/NN/mix/solo does nothing
      * 48V is /headamp/NN/phantom, and only input channels have it
+     * AUX outputs are /bus/1..6; adjacent strips are paired (1+2, 3+4, 5+6),
+       so selecting AUX OUT 1 and turning the fader writes both /bus/1 and /bus/2
 */
 
 #include <stdint.h>
 #include <stddef.h>
 
-#define XR_TRACK_COUNT 21
-#define XR_TRACK_AUX   16
-#define XR_TRACK_FX1   17
+#define XR_TRACK_COUNT    27
+#define XR_TRACK_AUX      16
+#define XR_TRACK_FX1      17
+#define XR_TRACK_AUXOUT1  21   /* /bus/1 .. /bus/6 (the AUX output strips) */
 
 #define XR_LAYER_QUICK 0
 #define XR_LAYER_TRACK 1

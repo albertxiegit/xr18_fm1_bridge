@@ -8,6 +8,7 @@ static const char* const kTrackLabel[XR_TRACK_COUNT] = {
     "CH 09", "CH 10", "CH 11", "CH 12", "CH 13", "CH 14", "CH 15", "CH 16",
     "AUX",
     "FX SEND 1", "FX SEND 2", "FX SEND 3", "FX SEND 4",
+    "AUX OUT 1", "AUX OUT 2", "AUX OUT 3", "AUX OUT 4", "AUX OUT 5", "AUX OUT 6",
 };
 
 const char* xr_track_label(int track) {
@@ -23,12 +24,26 @@ const char* xr_track_base(int track) {
         snprintf(buf, sizeof buf, "/ch/%02d", track + 1);
     } else if (track == XR_TRACK_AUX) {
         snprintf(buf, sizeof buf, "/rtn/aux");
-    } else if (track >= XR_TRACK_FX1 && track < XR_TRACK_COUNT) {
+    } else if (track >= XR_TRACK_FX1 && track < XR_TRACK_AUXOUT1) {
         snprintf(buf, sizeof buf, "/fxsend/%d", track - XR_TRACK_FX1 + 1);
+    } else if (track >= XR_TRACK_AUXOUT1 && track < XR_TRACK_COUNT) {
+        snprintf(buf, sizeof buf, "/bus/%d", track - XR_TRACK_AUXOUT1 + 1);
     } else {
         buf[0] = '\0';
     }
     return buf;
+}
+
+/* AUX output strips are handled as three stereo-like pairs: 1+2, 3+4, 5+6. */
+static bool is_aux_out(int track) { return track >= XR_TRACK_AUXOUT1 && track < XR_TRACK_COUNT; }
+
+static int aux_out_partner(int track) {
+    int i = track - XR_TRACK_AUXOUT1;
+    return XR_TRACK_AUXOUT1 + (i & ~1) + (1 - (i & 1));
+}
+
+static void aux_out_address(int track, const char* suffix, char* dst, size_t n) {
+    snprintf(dst, n, "/bus/%d%s", track - XR_TRACK_AUXOUT1 + 1, suffix);
 }
 
 /* ------------------------------------------------------------------ layers */
@@ -76,6 +91,18 @@ bool xr_layer_slot(int track, int layer, int index, XrSlot* out) {
     if (track < 0 || track >= XR_TRACK_COUNT) return false;
     if (index < 0 || index >= XR_SLOTS_PER_LAYER) return false;
 
+    if (is_aux_out(track)) {
+        /* Only the two mix parameters exist on a bus strip: fader and pan.
+           Layer B's gate/dyn/send entries do not apply here. */
+        if (layer != XR_LAYER_QUICK || (index != 0 && index != 6)) return false;
+        const char* suffix = (index == 0) ? "/mix/fader" : "/mix/pan";
+        out->label = (index == 0) ? "PAIR FADER" : "PAIR PAN";
+        out->step = 0.01f;
+        aux_out_address(track, suffix, out->addr, sizeof out->addr);
+        aux_out_address(aux_out_partner(track), suffix, out->addr2, sizeof out->addr2);
+        return true;
+    }
+
     const LayerEntry* e = nullptr;
     if (layer == XR_LAYER_QUICK) e = &kQuick[index];
     else if (layer == XR_LAYER_TRACK) e = &kTrackPage[index];
@@ -110,6 +137,15 @@ bool xr_push_slot(int track, int index, XrSlot* out) {
     set_empty(out);
     if (track < 0 || track >= XR_TRACK_COUNT) return false;
     if (index < 0 || index >= XR_PUSH_COUNT) return false;
+
+    if (is_aux_out(track)) {
+        if (index != 0 && index != 1) return false;
+        const char* suffix = (index == 0) ? "/mix/on" : "/mix/solo";
+        out->label = (index == 0) ? "PAIR MUTE" : "PAIR SOLO";
+        aux_out_address(track, suffix, out->addr, sizeof out->addr);
+        aux_out_address(aux_out_partner(track), suffix, out->addr2, sizeof out->addr2);
+        return true;
+    }
 
     const char* base = xr_track_base(track);
     out->label = kPushLabel[index];
