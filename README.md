@@ -97,10 +97,27 @@ src/fm1_midi.*    USB Host MIDI 收（设备端 SysEx 也走这里）
 src/main.cpp      状态机、控制台命令行、显示帧
 ```
 
+## FM-1 侧的面板契约
+
+FM-1 用自家固件（`D:/GIT/fm1_open`）时，USB-MIDI 发什么由我们自己定义，所以 `src/fm1_map.cpp`
+里那张表就是**两边要共同实现的契约**，不是对原厂固件的猜测：
+
+| 事件 | 用途 |
+|---|---|
+| Note 48 / 49，ch1 | 上一个 / 下一个轨道 |
+| Note 50 / 51 | 切层 / 切旋钮子页 |
+| Note 52–58 | MUTE / SOLO / POLARITY / GATE / EQ / COMP / 48V |
+| Note 59 | 重新查询当前轨道 |
+| Note 32–35（旋钮按下） | 当前子页的 4 个开关 |
+| CC 20–23（相对，64 居中） | K1–K4 旋钮 |
+
+如果暂时跑原厂固件，先开 `m` 监视模式把真实 CC/note 读出来，再改这张表即可——映射和
+OSC 逻辑不用动。
+
 ## 现状
 
-- [x] OSC 编解码、XR18 客户端、参数模型、控制台、映射表骨架
-- [ ] `fm1_midi.cpp`：等 `ESP32_Host_MIDI` 依赖拉全后按实际头文件写
-- [ ] 实测 FM-1 原厂固件的旋钮/按键 MIDI 号（`m` 监视模式）
+- [x] OSC 编解码、XR18 客户端、参数模型、控制台、映射表
+- [x] `fm1_midi.cpp`：USB Host MIDI 收（`ESP32_Host_MIDI` 库），设备端 SysEx 也走这里
+- [ ] FM-1 固件侧实现上表的发送逻辑（`fm1_open` 里加 XR18 页面）
 - [ ] FM-1 端显示固件（`XR18_DISPLAY_SYSEX`，帧格式见 `main.cpp`）
 - [ ] 硬件：ESP32-S3 双 Type-C 开发板 + 3D 打印外壳
