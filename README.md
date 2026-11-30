@@ -75,6 +75,16 @@ FM-1 只有 4 个旋钮，所以 7 个参数分两个子页（0 = 槽 1–4，1 
 | `sync` | 重新查询当前轨道全部地址 |
 | `st` | 状态：WiFi、收包数、电平、缓存值 |
 
+## 不接板子的回归测试
+
+OSC 编解码、参数地址表、MIDI 映射都能在 PC 上测（用 Zig 当临时 C++ 编译器，不需要 ESP32 工具链）：
+
+```bash
+cd D:/GIT/xr18_fm1_bridge
+zig c++ -std=c++17 -Isrc -Iinclude tests/host_smoke.cpp src/osc_wire.cpp src/xair_model.cpp src/fm1_map.cpp -o host_smoke.exe
+./host_smoke.exe
+```
+
 ## 构建 / 烧录
 
 ```bash
